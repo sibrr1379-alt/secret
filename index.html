@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#06050a">
+<title>Только для тебя ♥</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:#06050a;color:#fff}
+body{
+  min-height:100vh;display:grid;place-items:center;
+  padding:24px 16px;overflow-x:hidden;
+  font-family:Arial,Helvetica,sans-serif;
+  background:
+    radial-gradient(circle at 50% 30%,rgba(120,20,55,.35),transparent 55%),
+    radial-gradient(circle at 80% 80%,rgba(70,20,90,.25),transparent 50%),
+    #06050a;
+}
+main{width:min(100%,760px);text-align:center}
+
+.intro .tag{
+  font-size:11px;letter-spacing:4px;color:#c06382;
+  margin-bottom:18px;text-transform:uppercase;
+}
+h1{
+  font-size:clamp(28px,6vw,46px);font-weight:500;
+  letter-spacing:1px;margin:0 0 12px;
+}
+.lead{
+  color:#c3b7c0;font-size:15px;line-height:1.65;
+  margin:0 auto 26px;max-width:420px;
+}
+button{
+  border:1px solid #b04567;background:#1b0b14;
+  color:#ffe1e9;border-radius:6px;
+  padding:15px 26px;font-size:12px;letter-spacing:2px;
+  cursor:pointer;transition:background .2s,transform .2s;
+}
+button:hover{background:#3a1122;transform:translateY(-2px)}
+button:focus-visible{outline:2px solid #ff9db7;outline-offset:4px}
+
+#scene{display:none;opacity:0;transition:opacity 1s ease}
+#scene.show{display:block;opacity:1}
+
+.heart-wrap{
+  position:relative;
+  width:min(100%,640px);
+  margin:0 auto;
+  filter:drop-shadow(0 0 22px rgba(255,90,140,.25));
+}
+#heart{
+  display:block;width:100%;height:auto;
+  overflow:visible;cursor:pointer;
+  animation:beat 2.6s ease-in-out infinite;
+  transform-origin:50% 55%;
+}
+@keyframes beat{
+  0%,100%{transform:scale(1)}
+  50%{transform:scale(1.035)}
+}
+.heart-wrap.burst #heart{
+  animation:burst .5s ease;
+}
+@keyframes burst{
+  0%{transform:scale(1)}
+  40%{transform:scale(1.09)}
+  100%{transform:scale(1)}
+}
+
+.word{
+  font-family:Georgia,'Times New Roman',serif;
+  font-weight:600;fill:#ff8eab;opacity:0;
+  filter:drop-shadow(0 0 2px #8f183b);
+}
+.word.visible{animation:pop .75s ease forwards}
+@keyframes pop{
+  0%{opacity:0;transform:scale(.72)}
+  65%{opacity:1}
+  100%{opacity:1;transform:scale(1)}
+}
+
+.spark{
+  position:absolute;left:50%;top:55%;
+  width:6px;height:6px;border-radius:50%;
+  background:#ff9db7;pointer-events:none;
+  opacity:0;
+}
+.spark.go{
+  animation:fly .7s ease-out forwards;
+}
+@keyframes fly{
+  0%{opacity:.9;transform:translate(-50%,-50%) scale(1)}
+  100%{opacity:0;transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(.2)}
+}
+
+.final{
+  font-family:Georgia,serif;
+  font-size:clamp(22px,4vw,30px);
+  color:#f7a6bd;margin:14px 0 10px;
+  opacity:0;transition:opacity 1.5s ease,transform 1.5s ease;
+  transform:translateY(6px);
+}
+.final.show{opacity:1;transform:translateY(0)}
+
+.note{
+  font-size:13px;color:#9a8894;letter-spacing:.4px;
+  opacity:0;transition:opacity 1.5s ease;
+}
+.note.show{opacity:1}
+
+@media(prefers-reduced-motion:reduce){
+  .word.visible{animation:none;opacity:1}
+  #heart{animation:none}
+  *{transition:none!important}
+}
+</style>
+</head>
+<body>
+<main>
+  <section class="intro" id="intro">
+    <div class="tag">[ личное ]</div>
+    <h1>Только для тебя ♥</h1>
+    <p class="lead">Здесь спрятано то, что я давно хотел сказать.<br>Нажми — и увидишь.</p>
+    <button id="open" type="button">ОТКРЫТЬ ♥</button>
+  </section>
+
+  <section id="scene" aria-live="polite">
+    <div class="heart-wrap" id="heartWrap">
+      <svg id="heart" viewBox="0 0 600 540" role="img"
+           aria-label="Сердце из признаний в любви на разных языках"></svg>
+    </div>
+    <div class="final" id="final">Ты — моё любимое место ❤️</div>
+    <div class="note" id="note">С тобой даже обычный день становится тёплым</div>
+  </section>
+</main>
+
+<script>
+(() => {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.getElementById('heart');
+  const wrap = document.getElementById('heartWrap');
+
+  const phrases = [
+    'Я люблю тебя','I love you','Te amo','Je t’aime','Ti amo',
+    'Ich liebe dich','사랑해','愛してる','Te quiero','Eu te amo',
+    'Seni seviyorum','Kocham cię','Σ’ αγαπώ','أحبك','אני אוהב אותך',
+    'Miluji tě','Ik hou van jou','Jeg elsker deg','Обичам те',
+    'T’estimo','Ma armastan sind','Aš tave myliu'
+  ];
+
+  function insideHeart(x, y) {
+    const a = x*x + y*y - 1;
+    return a*a*a - x*x*y*y*y <= 0;
+  }
+
+  function halfWidth(y) {
+    let lo = 0, hi = 1.65;
+    for (let i = 0; i < 32; i++) {
+      const mid = (lo + hi) / 2;
+      if (insideHeart(mid, y)) lo = mid; else hi = mid;
+    }
+    return lo;
+  }
+
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+  const fontSize = 13.2;
+  ctx.font = `600 ${fontSize}px Georgia, "Times New Roman", serif`;
+
+  const gap = 9, lineHeight = 23;
+  const rows = [];
+  let phraseIndex = 0;
+
+  for (let y = -1.24; y <= 1.24; y += lineHeight / 180) {
+    const half = halfWidth(y);
+    if (half < .16) continue;
+
+    const left = 300 - half * 180 + 10;
+    const right = 300 + half * 180 - 10;
+    const available = right - left;
+
+    const words = [];
+    let used = 0;
+
+    while (true) {
+      const phrase = phrases[phraseIndex++ % phrases.length];
+      const width = ctx.measureText(phrase).width;
+      if (used + width > available) break;
+      words.push({ phrase, width });
+      used += width + gap;
+      if (words.length > 40) break;
+    }
+
+    if (words.length) {
+      rows.push({ y: 270 - y * 180, words, total: used - gap });
+    }
+  }
+
+  rows.forEach(row => {
+    let x = 300 - row.total / 2;
+    row.words.forEach(word => {
+      const t = document.createElementNS(NS, 'text');
+      t.setAttribute('x', x.toFixed(2));
+      t.setAttribute('y', row.y.toFixed(2));
+      t.setAttribute('text-anchor', 'start');
+      t.setAttribute('font-size', fontSize);
+      t.setAttribute('class', 'word');
+      t.textContent = word.phrase;
+      svg.appendChild(t);
+      x += word.width + gap;
+    });
+  });
+
+  function makeSparks() {
+    const count = 18;
+    for (let i = 0; i < count; i++) {
+      const s = document.createElement('span');
+      s.className = 'spark';
+      const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+      const dist = 90 + Math.random() * 80;
+      s.style.setProperty('--dx', `${Math.cos(angle) * dist}px`);
+      s.style.setProperty('--dy', `${Math.sin(angle) * dist}px`);
+      s.style.background = i % 2 ? '#ff9db7' : '#ffd0dc';
+      wrap.appendChild(s);
+      requestAnimationFrame(() => s.classList.add('go'));
+      setTimeout(() => s.remove(), 800);
+    }
+  }
+
+  document.getElementById('open').addEventListener('click', () => {
+    document.getElementById('intro').style.display = 'none';
+
+    const scene = document.getElementById('scene');
+    scene.style.display = 'block';
+    requestAnimationFrame(() => scene.classList.add('show'));
+
+    const words = [...svg.querySelectorAll('.word')];
+    words.forEach((word, i) =>
+      setTimeout(() => word.classList.add('visible'), i * 28)
+    );
+
+    const total = words.length * 28 + 700;
+    setTimeout(() => document.getElementById('final').classList.add('show'), total);
+    setTimeout(() => document.getElementById('note').classList.add('show'), total + 700);
+  });
+
+  svg.addEventListener('click', () => {
+    wrap.classList.remove('burst');
+    void wrap.offsetWidth;
+    wrap.classList.add('burst');
+    makeSparks();
+  });
+})();
+</script>
+</body>
+</html>
